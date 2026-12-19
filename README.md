@@ -1,0 +1,64 @@
+# AI Phone Receptionist
+
+A voice agent for Coral Bay Day Spa (fictional, Ocho Rios). You call it from the browser and talk. Ava answers out loud, checks the real diary, books appointments, takes messages for the front desk and ends the call politely. When the call ends, Claude writes short call notes for the owner.
+
+Part of Tajé Thomas's AI portfolio. Powered by Claude.
+
+**Live demo:** https://taje-phone-receptionist.vercel.app  
+**Portfolio pillar:** AI & Software Systems  
+**More of my work:** [all projects](https://github.com/tret234/Taje_P_A_Thomas_AI_Systems_Portfolio)
+
+![Screenshot](docs/screenshot.jpg)
+
+## How it works
+
+- **Listening and speaking** happen in the browser with the Web Speech API (speech recognition and speech synthesis). Voice works best in Chrome, Edge and Safari. Other browsers can type instead.
+- **Thinking** is Claude with four tools: `check_availability`, `book_appointment`, `take_message` and `end_call`. Bookings are checked against opening hours, service length and each therapist's diary, so the same slot can't be booked twice.
+- The system prompt is written for the ear: short sentences, no lists or symbols, times said naturally, and a read-back before every booking.
+- **Call notes**: when you hang up, Claude summarises the call (reason, outcome, follow-up) into the front-desk log with the full transcript.
+- The spa's hours, prices, team and policies are in `business.json`. Change that file to make it any appointment business.
+
+## A real phone number
+
+`/twilio/voice` turns the same agent into a real phone line through Twilio: Twilio hears the caller, sends the words here, and reads Claude's reply back. It is off until you set `TWILIO_AUTH_TOKEN`, and every request is checked against Twilio's signature. Setup steps and costs are in [docs/TWILIO.md](docs/TWILIO.md).
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env   # then add your ANTHROPIC_API_KEY
+export $(grep -v '^#' .env | xargs)   # or set the variables another way
+npm start
+```
+
+Open http://localhost:3007 and allow the microphone. Browsers only allow the microphone on `localhost` or `https`.
+
+## Settings
+
+See `.env.example`. `ANTHROPIC_API_KEY` and `DATABASE_URL` are required. `ADMIN_KEY` locks the front-desk view (open the page with `?key=...`).
+
+## API
+
+- `GET /api/business`
+- `POST /api/call/start` {caller}
+- `POST /api/call/turn` {callId, text}
+- `POST /api/call/end` {callId}
+- `GET /api/owner` (calls, bookings, messages)
+- `POST /twilio/voice`, `POST /twilio/status` (only with `TWILIO_AUTH_TOKEN`)
+- `GET /health`
+
+## Deploy
+
+Import this repository into Vercel as a new project and leave **Root Directory** empty. Add `ANTHROPIC_API_KEY` (your Claude key) and `DATABASE_URL` (a Neon pooled connection string), then deploy. The app creates its own tables on the first visit. Optional: `CLAUDE_MODEL`, `RATE_LIMIT_MAX` and `RATE_LIMIT_WINDOW_MIN`.
+
+## Rebuild or extend it with Claude Code
+
+`CLAUDE_CODE_PROMPT.md` has the prompt that describes this app, ready to paste into Claude Code.
+
+## Built with
+
+| | |
+|---|---|
+| **Languages** | JavaScript, HTML, CSS, SQL |
+| **Tools** | Node.js 24, Express 5, Anthropic SDK (Claude API), Neon Postgres (pg), Vercel Functions, Web Speech API (speech recognition and speech synthesis), Twilio Voice (TwiML), Claude tool use |
+| **Architecture** | Caller speaks in the browser (Web Speech API) or on a phone line (Twilio TwiML webhooks) → Express 5 API on Vercel Functions → Claude with availability, booking, message and end-call tools → call summary as structured JSON → Neon Postgres (calls, bookings, messages) |

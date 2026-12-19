@@ -1,0 +1,45 @@
+{
+  "name": "Coral Bay Day Spa",
+  "tagline": "Breathe out. We've got you.",
+  "location": "12 Main Street, Ocho Rios, St Ann (demo address)",
+  "phone": "+1 876 555 0177",
+  "currency": "JMD",
+  "timezone": "America/Jamaica",
+  "hours": {
+    "sun": ["10:00", "17:00"],
+    "mon": ["09:00", "18:00"],
+    "tue": ["09:00", "18:00"],
+    "wed": ["09:00", "18:00"],
+    "thu": ["09:00", "19:00"],
+    "fri": ["09:00", "19:00"],
+    "sat": ["09:00", "19:00"]
+  },
+  "slotMinutes": 30,
+  "staff": [
+    { "name": "Tamara", "specialty": "Deep tissue and sports massage" },
+    { "name": "Andre", "specialty": "Hot stone and couples massage" },
+    { "name": "Keisha", "specialty": "Facials, manicures and pedicures" }
+  ],
+  "services": [
+    { "id": "massage60", "name": "Swedish massage (60 min)", "price": 9500, "minutes": 60 },
+    { "id": "deep60", "name": "Deep tissue massage (60 min)", "price": 11000, "minutes": 60 },
+    { "id": "stone90", "name": "Hot stone massage (90 min)", "price": 14500, "minutes": 90 },
+    { "id": "facial", "name": "Signature facial", "price": 8000, "minutes": 60 },
+    { "id": "mani", "name": "Classic manicure", "price": 3500, "minutes": 30 },
+    { "id": "pedi", "name": "Spa pedicure", "price": 4500, "minutes": 45 },
+    { "id": "manipedi", "name": "Mani + pedi combo", "price": 7500, "minutes": 90 }
+  ],
+  "policies": [
+    "Please arrive 10 minutes early to fill in a short health form.",
+    "Free cancellation up to 24 hours before. Later cancellations or no-shows are charged 50%.",
+    "Pregnant guests: tell us when booking, we have a prenatal massage option on request.",
+    "Gift vouchers are sold at the front desk and online.",
+    "We accept cash, debit and credit cards. Deposits are not needed for single bookings."
+  ],
+  "faq": [
+    { "q": "Do you have parking?", "a": "Yes, free parking behind the building." },
+    { "q": "Do you do couples massages?", "a": "Yes, with Andre and Tamara together. The front desk arranges these, so take a message." },
+    { "q": "Do you take walk-ins?", "a": "For nails, sometimes. For massages and facials, please book." },
+    { "q": "Do you do group or bridal packages?", "a": "Yes. The manager calls back with a quote, so take a message with the date and group size." }
+  ]
+}

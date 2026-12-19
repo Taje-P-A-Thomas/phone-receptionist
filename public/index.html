@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Phone Receptionist · Tajé Thomas AI Portfolio</title>
+  <meta name="theme-color" content="#0a0e1c" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="hero">
+    <nav class="nav">
+      <a class="brand" href="/"><span class="mark">T</span><span>Tajé Thomas <b>AI Portfolio</b></span></a>
+      <div class="nav-right"><span class="live-pill"><i></i>Live demo</span><span class="by">Powered by Claude</span></div>
+    </nav>
+    <div class="hero-inner">
+      <div>
+        <span class="eyebrow">07 · Voice agent</span>
+        <h1>AI Phone <span class="grad">Receptionist</span></h1>
+        <p class="lead">Call Coral Bay Day Spa, a fictional spa in Ocho Rios, right from your browser. Ava answers out loud, checks the real diary, books you in and takes messages for the front desk.</p>
+        <ul class="hero-points"><li>Talks and listens</li><li>Live availability</li><li>Books by voice</li><li>Call notes for the owner</li></ul>
+      </div>
+    </div>
+  </header>
+
+  <main class="page grid">
+    <section class="card phone">
+      <div class="phone-top">
+        <div>
+          <div class="muted small">Calling</div>
+          <strong id="bizName">Coral Bay Day Spa</strong>
+        </div>
+        <span class="pill" id="callState">Ready</span>
+      </div>
+
+      <div class="orb-wrap">
+        <button class="orb" id="orb" aria-label="Start call"><span class="orb-icon" id="orbIcon">📞</span></button>
+        <div class="orb-label" id="orbLabel">Tap to call</div>
+        <div class="timer muted small" id="timer"></div>
+      </div>
+
+      <div class="caller field">
+        <label for="caller">Your number (caller ID, demo only)</label>
+        <input id="caller" value="+1 876 555 0142" maxlength="20" inputmode="tel" />
+      </div>
+
+      <div class="transcript" id="transcript" aria-live="polite">
+        <div class="empty-state">
+          <div class="icon">🎙️</div>
+          <strong>Start a call and just talk</strong>
+          <span>Try “Can I book a massage for Friday afternoon?”</span>
+        </div>
+      </div>
+
+      <div class="interim muted small" id="interim"></div>
+
+      <form class="say" id="sayForm">
+        <button type="button" class="btn secondary mic" id="micBtn" disabled title="Talk">🎤</button>
+        <input id="sayInput" placeholder="Or type what you'd say…" maxlength="800" disabled autocomplete="off" />
+        <button class="btn" id="sendBtn" disabled>Send</button>
+      </form>
+      <div class="phone-foot">
+        <label class="switch"><input type="checkbox" id="speakToggle" checked /> <span>Speak replies out loud</span></label>
+        <button class="btn small secondary" id="endBtn" disabled>End call</button>
+      </div>
+      <p class="muted small" id="support"></p>
+    </section>
+
+    <section class="side">
+      <div class="card panel">
+        <div class="panel-head">
+          <h2>Front desk</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="calls">Calls <span id="nCalls"></span></button>
+            <button class="tab" data-tab="bookings">Bookings <span id="nBookings"></span></button>
+            <button class="tab" data-tab="messages">Messages <span id="nMessages"></span></button>
+          </div>
+        </div>
+        <div id="ownerBody" class="owner-body"><div class="skeleton" style="height:60px"></div></div>
+      </div>
+
+      <div class="card panel how">
+        <h2>How it works</h2>
+        <ol>
+          <li><strong>Listen.</strong> Your browser turns speech into text.</li>
+          <li><strong>Think.</strong> Claude reads the spa's hours, prices and diary, and uses tools to check times and book.</li>
+          <li><strong>Speak.</strong> The reply is read aloud, then Ava listens again.</li>
+          <li><strong>Log.</strong> When you hang up, Claude writes call notes for the owner.</li>
+        </ol>
+        <p class="muted small" id="lineNote">On a real phone number, the same agent runs through Twilio. See the setup guide in the project.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span><span class="mark sm">T</span>Built by <strong>Tajé Thomas</strong> · AI automation portfolio</span><span>Powered by Claude · All demo data is fictional</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>
