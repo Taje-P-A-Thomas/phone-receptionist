@@ -463,6 +463,7 @@ twilio.post('/status', async (req, res) => {
 app.use('/twilio', twilio);
 
 app.get('/health', (req, res) => res.json({ ok: true, app: APP_ID }));
+app.use(require('./lib/pages').notFound);
 app.use(errorHandler);
 
 

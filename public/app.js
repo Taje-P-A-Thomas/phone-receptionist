@@ -243,7 +243,7 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('.tab');
   if (!b) return;
   tab = b.dataset.tab;
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === b));
+  document.querySelectorAll('.tab').forEach((t) => { t.classList.toggle('active', t === b); t.setAttribute('aria-selected', String(t === b)); });
   renderOwner();
 });
 

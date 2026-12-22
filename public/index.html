@@ -5,9 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI Phone Receptionist · Tajé Thomas AI Portfolio</title>
   <meta name="theme-color" content="#0a0e1c" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <meta name="description" content="Call a demo day spa from your browser. Ava, an AI voice receptionist, answers out loud, checks the diary, books you in and logs call notes." />
+  <link rel="canonical" href="https://taje-phone-receptionist.vercel.app/" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tajé Thomas AI Portfolio" />
+  <meta property="og:title" content="AI Phone Receptionist · Tajé Thomas AI Portfolio" />
+  <meta property="og:description" content="Call a demo day spa from your browser. Ava, an AI voice receptionist, answers out loud, checks the diary, books you in and logs call notes." />
+  <meta property="og:url" content="https://taje-phone-receptionist.vercel.app/" />
+  <meta property="og:image" content="https://taje-phone-receptionist.vercel.app/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="750" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="base.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -59,7 +70,7 @@
       <div class="interim muted small" id="interim"></div>
 
       <form class="say" id="sayForm">
-        <button type="button" class="btn secondary mic" id="micBtn" disabled title="Talk">🎤</button>
+        <button type="button" class="btn secondary mic" id="micBtn" disabled title="Talk" aria-label="Talk using your microphone">🎤</button>
         <input id="sayInput" placeholder="Or type what you'd say…" maxlength="800" disabled autocomplete="off" />
         <button class="btn" id="sendBtn" disabled>Send</button>
       </form>
@@ -74,10 +85,10 @@
       <div class="card panel">
         <div class="panel-head">
           <h2>Front desk</h2>
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-tab="calls">Calls <span id="nCalls"></span></button>
-            <button class="tab" data-tab="bookings">Bookings <span id="nBookings"></span></button>
-            <button class="tab" data-tab="messages">Messages <span id="nMessages"></span></button>
+          <div class="tabs" role="tablist" aria-label="Front desk records">
+            <button class="tab active" role="tab" aria-selected="true" data-tab="calls">Calls <span id="nCalls"></span></button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="bookings">Bookings <span id="nBookings"></span></button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="messages">Messages <span id="nMessages"></span></button>
           </div>
         </div>
         <div id="ownerBody" class="owner-body"><div class="skeleton" style="height:60px"></div></div>

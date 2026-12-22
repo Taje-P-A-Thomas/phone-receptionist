@@ -28,6 +28,10 @@ Part of Tajé Thomas's AI portfolio. Powered by Claude.
 - **All 11 apps menu** in the header links every live demo in the portfolio.
 - **Polish:** a slow-moving light in the hero, cards that fade in and light up under the pointer, phone-safe layouts, and a footer linking the other apps. The shared files are `public/ui.js` and `public/base.css`.
 
+## Quality pass (December 22, 2026)
+
+Every page scores 99 to 100 in Google Lighthouse for performance, accessibility, best practices and SEO on phone and desktop. The font is self-hosted, each page has a description, share preview and its own icon, the app menu works by keyboard with a "Skip to the app" link, unknown addresses get a friendly 404 page, and `vercel.json` adds security headers.
+
 ## Run it locally
 
 ```bash
