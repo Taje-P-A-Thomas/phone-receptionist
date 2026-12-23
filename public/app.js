@@ -201,7 +201,8 @@ $('speakToggle').addEventListener('change', () => { if (!$('speakToggle').checke
 window.addEventListener('pagehide', () => { if (call?.id) navigator.sendBeacon('/api/call/end', new Blob([JSON.stringify({ callId: call.id })], { type: 'application/json' })); });
 
 // ---------- Front desk (owner view) ----------
-const OUTCOME = { booked: ['ok', 'Booked'], message_taken: ['warn', 'Message'], answered: ['info', 'Answered'], no_action: ['', 'No action'], hung_up: ['', 'Hung up'] };
+const OUTCOME = { booked: ['ok', 'Booked'], message_taken: ['warn', 'Message'], answered: ['info', 'Answered'], no_action: ['', 'No action'], hung_up: ['', 'Hung up'], no_answer: ['', 'No answer'] };
+const duration = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`; };
 function renderOwner() {
   $('nCalls').textContent = owner.calls.length || '';
   $('nBookings').textContent = owner.bookings.length || '';
@@ -215,7 +216,7 @@ function renderOwner() {
         <div class="top"><strong>${esc(c.caller_name || c.caller)}</strong><span class="pill ${tone}">${esc(label)}</span></div>
         <div>${esc(c.summary)}</div>
         ${c.follow_up ? `<div class="muted small">Next: ${esc(c.follow_up)}</div>` : ''}
-        <div class="muted small">${c.via === 'phone' ? '☎️ Phone' : '🌐 Browser'} · ${Math.max(1, Math.round(c.seconds / 60))} min · ${ago(c.endedAt)}</div>
+        <div class="muted small">${c.via === 'phone' ? '☎️ Phone' : '🌐 Browser'} · ${duration(c.seconds)} · ${ago(c.endedAt)}</div>
         <details><summary>Transcript</summary><div class="lines">${(c.transcript || []).map((t) => `<div><strong>${t.who === 'agent' ? 'Ava' : 'Caller'}:</strong> ${esc(t.text)}</div>`).join('')}</div></details>
       </div>`;
     }).join('') || empty('☎️', 'No calls yet', 'Finished calls show up here with notes.');
