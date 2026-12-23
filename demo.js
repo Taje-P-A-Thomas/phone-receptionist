@@ -189,6 +189,7 @@ function textOfContent(c) {
   if (Array.isArray(c)) return c.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   return '';
 }
+const unstamp = (m) => (m.role === 'user' && typeof m.content === 'string' ? { ...m, content: m.content.replace(/^\[[^\]\n]*\]\n/, '') } : m); // drop the date/time line the server adds
 function analyse(messages) {
   let lastUser = -1;
   for (let i = messages.length - 1; i >= 0; i -= 1) if (messages[i].role === 'user' && typeof messages[i].content === 'string') { lastUser = i; break; }
@@ -381,7 +382,7 @@ function bookingStep(a, today, caller) {
 
 // ---------- the live call ----------
 function callReply(body) {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const messages = (Array.isArray(body.messages) ? body.messages : []).map(unstamp);
   const a = analyse(messages);
   const today = localToday(body.system);
   const caller = callerId(body.system);
