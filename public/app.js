@@ -204,9 +204,10 @@ window.addEventListener('pagehide', () => { if (call?.id) navigator.sendBeacon('
 const OUTCOME = { booked: ['ok', 'Booked'], message_taken: ['warn', 'Message'], answered: ['info', 'Answered'], no_action: ['', 'No action'], hung_up: ['', 'Hung up'], no_answer: ['', 'No answer'] };
 const duration = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`; };
 function renderOwner() {
-  $('nCalls').textContent = owner.calls.length || '';
-  $('nBookings').textContent = owner.bookings.length || '';
-  $('nMessages').textContent = owner.messages.length || '';
+  const n = owner.counts || {};
+  $('nCalls').textContent = (n.calls ?? owner.calls.length) || '';
+  $('nBookings').textContent = (n.bookings ?? owner.bookings.length) || '';
+  $('nMessages').textContent = (n.messages ?? owner.messages.length) || '';
   const empty = (icon, t, s) => `<div class="empty-state"><div class="icon">${icon}</div><strong>${t}</strong><span>${s}</span></div>`;
   let html = '';
   if (tab === 'calls') {

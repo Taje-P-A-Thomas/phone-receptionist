@@ -17,6 +17,7 @@ Part of Tajé Thomas's AI portfolio. Powered by Claude.
 - The system prompt is written for the ear: short sentences, no lists or symbols, times said naturally, and a read-back before every booking.
 - **Call notes**: when you hang up, Claude summarises the call (reason, outcome, follow-up) into the front-desk log with the full transcript.
 - The spa's hours, prices, team and policies are in `business.json`. Change that file to make it any appointment business.
+- The front desk always opens on sample calls, bookings and messages. Calls where nobody spoke drop out of the log after 15 minutes, tab counts show the true totals, and visitors' test records clear at midnight (Jamaica time).
 
 ## A real phone number
 

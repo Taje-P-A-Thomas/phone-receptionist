@@ -6,7 +6,7 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const business = require('./business.json');
-const { MODEL, getClient, textOf, structured, errorHandler, useDemo, aiStatus, isLive, createTurn } = require('./lib/claude');
+const { MODEL, getClient, textOf, structured, errorHandler, useDemo, aiStatus, createTurn } = require('./lib/claude');
 useDemo(require('./demo'));
 const { createStore, createSessions, dataMiddleware, runInBackground } = require('./lib/store');
 const { rateLimit } = require('./lib/ratelimit');
@@ -16,7 +16,8 @@ const APP_ID = 'phone-receptionist';
 const PORT = process.env.PORT || 3007;
 const AGENT = 'Ava';
 const GREETING = `Thank you for calling ${business.name}, this is ${AGENT}, the virtual receptionist. How can I help you today?`;
-const db = createStore('phone', { bookings: [], messages: [], calls: [] });
+// Visitors' test calls, bookings and messages clear at midnight (Jamaica time); the samples stay.
+const db = createStore('phone', { bookings: [], messages: [], calls: [] }, { daily: ['bookings', 'messages', 'calls'] });
 // Live calls are saved between turns in Postgres, so each turn can reach any Vercel instance.
 const calls = createSessions(APP_ID, { ttlMs: null }); // callId -> live call state
 const IDLE_CALL_MS = 20 * 60 * 1000;
@@ -430,9 +431,10 @@ function tidyLog(c) {
 }
 
 // ---------- Sample front desk data ----------
-// In sample mode (no API key) the front desk starts with a few realistic calls, bookings and
-// messages instead of empty tabs. Fixed ids keep it idempotent across instances; the sample
-// bookings move to the next open days whenever there are no upcoming bookings.
+// The front desk always holds a few realistic sample calls, bookings and messages (sample: true), so a
+// first visit never lands on empty tabs. Fixed ids keep it idempotent across instances. Sample bookings
+// move to the next open days as soon as one has gone by, and the sample calls and messages are re-dated
+// once a day so they always read as today's. SAMPLE_DATA=0 turns this off.
 function nextOpenDays(count) {
   const out = [];
   let d = nowLocal().date;
@@ -442,13 +444,19 @@ function nextOpenDays(count) {
   }
   return out;
 }
+function isUpcoming(b, now = nowLocal()) {
+  if (b.status !== 'confirmed') return false;
+  const start = Number.isFinite(b.startMin) ? b.startMin : toMin(b.time || '00:00');
+  return b.date > now.date || (b.date === now.date && start > now.minutes);
+}
 function ensureSampleData() {
-  if (isLive()) return;
+  if (process.env.SAMPLE_DATA === '0') return;
   const data = db.data;
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
-  const today = nowLocal().date;
+  const now = nowLocal();
   const [d1, d2] = nextOpenDays(2);
-  if (!data.bookings.some((b) => b.status === 'confirmed' && b.date >= today)) {
+  const sampleIds = ['CS-5EED03', 'CS-5EED02', 'CS-5EED01'];
+  if (sampleIds.some((id) => { const b = data.bookings.find((x) => x.id === id); return !b || !isUpcoming(b, now); })) {
     const samples = [
       { id: 'CS-5EED03', customer: 'Nadine Grant', phone: '+1 876 555 3317', service: 'manipedi', date: d2, time: '15:00', staff: 'Keisha', notes: 'Birthday treat. Prefers a nude polish.' },
       { id: 'CS-5EED02', customer: 'Kevin Bailey', phone: '+1 876 555 2290', service: 'deep60', date: d1, time: '16:00', staff: 'Tamara', notes: 'Lower back tightness from football, wants firm pressure.' },
@@ -462,11 +470,15 @@ function ensureSampleData() {
       else db.push('bookings', { id: s.id, ...fields, createdAt: ago(93) }, 300);
     }
   }
-  if (!data.messages.length) {
+  // Re-date the sample calls and messages once they are more than a day old.
+  const stale = (id, list) => { const x = data[list].find((i) => i.id === id); return !x || Date.now() - Date.parse(x.createdAt || x.endedAt) > 20 * 3600e3; };
+  if (stale('sample-msg-1', 'messages')) {
+    data.messages = data.messages.filter((m) => !m.sample);
     db.push('messages', { id: 'sample-msg-1', name: 'Rochelle Brown', phone: '+1 876 555 6650', reason: 'Bridal or group package quote for Saturday 13 February (6 people). Wants massages and mani-pedis for the bridal party the morning of the wedding.', urgency: 'normal', callId: 'sample-call-2', createdAt: ago(190), sample: true });
     db.push('messages', { id: 'sample-msg-2', name: 'Marcus Reid', phone: '+1 876 555 4021', reason: 'Couples massage booking for his anniversary this Friday evening. Asked for Andre and Tamara together.', urgency: 'normal', callId: 'sample-call-3', createdAt: ago(48), sample: true });
   }
-  if (!data.calls.length) {
+  if (stale('sample-call-3', 'calls')) {
+    data.calls = data.calls.filter((c) => !c.sample);
     const at = (m, s = 0) => new Date(Date.now() - m * 60e3 + s * 1000).toISOString();
     const log = (id, minsAgo, seconds, fields, lines) => ({
       id, via: 'browser', startedAt: at(minsAgo), endedAt: at(minsAgo, seconds), seconds, turns: lines.filter((l) => l[0] === 'caller').length, sample: true,
@@ -511,11 +523,21 @@ app.get('/api/owner', async (req, res) => {
   if (process.env.ADMIN_KEY && req.query.key !== process.env.ADMIN_KEY) return res.status(401).json({ error: 'Admin key required.' });
   await closeIdleCalls().catch((e) => console.error('closing idle calls failed:', e.message));
   ensureSampleData();
-  const today = nowLocal().date;
+  const now = nowLocal();
+  const newest = (a, b) => String(b.endedAt || b.createdAt || '').localeCompare(String(a.endedAt || a.createdAt || ''));
+  // A call where nobody spoke (tab opened, then closed) shows for 15 minutes so the caller sees it
+  // land, then drops out of the log, so test hang-ups never bury the real conversations.
+  const calls = db.data.calls.map(tidyLog)
+    .filter((c) => c.sample || c.turns > 0 || Date.now() - Date.parse(c.endedAt) < 15 * 60e3)
+    .sort(newest);
+  const bookings = db.data.bookings.filter((b) => isUpcoming(b, now))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.startMin || 0) - (b.startMin || 0));
+  const messages = [...db.data.messages].sort(newest);
   res.json({
-    calls: db.data.calls.slice(0, 30).map(tidyLog),
-    bookings: db.data.bookings.filter((b) => b.status === 'confirmed' && b.date >= today).slice(0, 50),
-    messages: db.data.messages.slice(0, 30),
+    calls: calls.slice(0, 30),
+    bookings: bookings.slice(0, 50),
+    messages: messages.slice(0, 30),
+    counts: { calls: calls.length, bookings: bookings.length, messages: messages.length },
   });
 });
 
