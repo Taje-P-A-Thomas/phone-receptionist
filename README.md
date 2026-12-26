@@ -1,5 +1,7 @@
 # AI Phone Receptionist
 
+![CI](https://github.com/Taje-P-A-Thomas/phone-receptionist/actions/workflows/ci.yml/badge.svg)
+
 A voice agent for Coral Bay Day Spa (fictional, Ocho Rios). You call it from the browser and talk. Ava answers out loud, checks the real diary, books appointments, takes messages for the front desk and ends the call politely. When the call ends, Claude writes short call notes for the owner.
 
 Part of Tajé Thomas's AI portfolio. Powered by Claude.
@@ -73,3 +75,8 @@ Import this repository into Vercel as a new project and leave **Root Directory**
 | **Languages** | JavaScript, HTML, CSS, SQL |
 | **Tools** | Node.js 24, Express 5, Anthropic SDK (Claude API), Neon Postgres (pg), Vercel Functions, Web Speech API (speech recognition and speech synthesis), Twilio Voice (TwiML), Claude tool use |
 | **Architecture** | Caller speaks in the browser (Web Speech API) or on a phone line (Twilio TwiML webhooks) → Express 5 API on Vercel Functions → Claude with availability, booking, message and end-call tools → call summary as structured JSON → Neon Postgres (calls, bookings, messages) |
+
+## Checks
+
+- `npm run lint` and `npm run format:check`: ESLint and Prettier
+- `npm test`: unit tests, plus the end-to-end smoke test when `TEST_DATABASE_URL` points at an empty Postgres database (CI runs it on Postgres 16)
