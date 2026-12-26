@@ -1,9 +1,31 @@
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const ago = (iso) => {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1
+    ? 'just now'
+    : m < 60
+      ? `${m}m ago`
+      : m < 1440
+        ? `${Math.round(m / 60)}h ago`
+        : `${Math.round(m / 1440)}d ago`;
+};
 const jmd = (n) => `JMD ${Number(n).toLocaleString()}`;
-const time12 = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const time12 = (t) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const day = (d) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
 
 const orb = $('orb');
 const transcript = $('transcript');
@@ -19,13 +41,26 @@ let misses = 0;
 let tab = 'calls';
 let owner = { calls: [], bookings: [], messages: [] };
 
-if (!Recognition) $('support').textContent = 'Your browser can’t listen, so type what you’d say instead. Voice works best in Chrome, Edge or Safari.';
-if (!canSpeak) { $('speakToggle').checked = false; $('speakToggle').disabled = true; }
+if (!Recognition)
+  $('support').textContent =
+    'Your browser can’t listen, so type what you’d say instead. Voice works best in Chrome, Edge or Safari.';
+if (!canSpeak) {
+  $('speakToggle').checked = false;
+  $('speakToggle').disabled = true;
+}
 
 function setState(s, label) {
   state = s;
   orb.className = `orb ${call ? 'live' : ''} ${s}`;
-  $('orbIcon').textContent = !call ? '📞' : s === 'listening' ? '🎙️' : s === 'thinking' ? '⋯' : s === 'speaking' ? '🔊' : '🎤';
+  $('orbIcon').textContent = !call
+    ? '📞'
+    : s === 'listening'
+      ? '🎙️'
+      : s === 'thinking'
+        ? '⋯'
+        : s === 'speaking'
+          ? '🔊'
+          : '🎤';
   $('orbLabel').textContent = label;
   $('callState').textContent = call ? 'On call' : 'Ready';
   $('callState').className = `pill ${call ? 'ok' : ''}`;
@@ -55,7 +90,11 @@ function addEvent(e) {
 }
 
 async function post(url, body) {
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
@@ -84,7 +123,9 @@ function speak(text) {
 // ---------- Listening ----------
 function listen() {
   if (!call || !Recognition || state === 'thinking') return;
-  try { rec?.abort(); } catch {}
+  try {
+    rec?.abort();
+  } catch {}
   rec = new Recognition();
   rec.lang = 'en-US';
   rec.interimResults = true;
@@ -92,7 +133,10 @@ function listen() {
   let finalText = '';
   rec.onresult = (e) => {
     let interim = '';
-    for (const r of e.results) { if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
+    for (const r of e.results) {
+      if (r.isFinal) finalText += r[0].transcript;
+      else interim += r[0].transcript;
+    }
     $('interim').textContent = interim || finalText;
   };
   rec.onerror = (e) => {
@@ -104,15 +148,28 @@ function listen() {
     $('interim').textContent = '';
     if (!call || state !== 'listening') return;
     const said = finalText.trim();
-    if (said) { misses = 0; turn(said); return; }
+    if (said) {
+      misses = 0;
+      turn(said);
+      return;
+    }
     misses += 1;
     if (misses < 3) listen();
     else setState('idle', 'Tap the mic and talk');
   };
   setState('listening', 'Listening… go ahead');
-  try { rec.start(); } catch { setState('idle', 'Tap the mic and talk'); }
+  try {
+    rec.start();
+  } catch {
+    setState('idle', 'Tap the mic and talk');
+  }
 }
-function stopListening() { try { rec?.abort(); } catch {} rec = null; }
+function stopListening() {
+  try {
+    rec?.abort();
+  } catch {}
+  rec = null;
+}
 
 // ---------- Call flow ----------
 async function startCall() {
@@ -123,7 +180,10 @@ async function startCall() {
     call.id = data.callId;
     $('caller').disabled = true;
     transcript.innerHTML = '';
-    timerId = setInterval(() => { const s = Math.round((Date.now() - call.startedAt) / 1000); $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+    timerId = setInterval(() => {
+      const s = Math.round((Date.now() - call.startedAt) / 1000);
+      $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }, 1000);
     add('agent', data.greeting);
     await speak(data.greeting);
     afterReply();
@@ -137,7 +197,10 @@ async function startCall() {
 function afterReply() {
   if (!call) return;
   if (Recognition) listen();
-  else { setState('idle', 'Type your reply below'); $('sayInput').focus(); }
+  else {
+    setState('idle', 'Type your reply below');
+    $('sayInput').focus();
+  }
 }
 
 async function turn(text) {
@@ -184,11 +247,20 @@ async function endCall(silent) {
 
 orb.addEventListener('click', () => {
   if (!call) return startCall();
-  if (state === 'speaking') { speechSynthesis.cancel(); return; }
-  if (state === 'listening') { stopListening(); setState('idle', 'Tap the mic and talk'); return; }
+  if (state === 'speaking') {
+    speechSynthesis.cancel();
+    return;
+  }
+  if (state === 'listening') {
+    stopListening();
+    setState('idle', 'Tap the mic and talk');
+    return;
+  }
   if (state === 'idle') listen();
 });
-$('micBtn').addEventListener('click', () => (state === 'listening' ? (stopListening(), setState('idle', 'Tap the mic and talk')) : listen()));
+$('micBtn').addEventListener('click', () =>
+  state === 'listening' ? (stopListening(), setState('idle', 'Tap the mic and talk')) : listen(),
+);
 $('endBtn').addEventListener('click', () => endCall());
 $('sayForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -197,46 +269,82 @@ $('sayForm').addEventListener('submit', (e) => {
   $('sayInput').value = '';
   turn(text);
 });
-$('speakToggle').addEventListener('change', () => { if (!$('speakToggle').checked && canSpeak) speechSynthesis.cancel(); });
-window.addEventListener('pagehide', () => { if (call?.id) navigator.sendBeacon('/api/call/end', new Blob([JSON.stringify({ callId: call.id })], { type: 'application/json' })); });
+$('speakToggle').addEventListener('change', () => {
+  if (!$('speakToggle').checked && canSpeak) speechSynthesis.cancel();
+});
+window.addEventListener('pagehide', () => {
+  if (call?.id)
+    navigator.sendBeacon(
+      '/api/call/end',
+      new Blob([JSON.stringify({ callId: call.id })], { type: 'application/json' }),
+    );
+});
 
 // ---------- Front desk (owner view) ----------
-const OUTCOME = { booked: ['ok', 'Booked'], message_taken: ['warn', 'Message'], answered: ['info', 'Answered'], no_action: ['', 'No action'], hung_up: ['', 'Hung up'], no_answer: ['', 'No answer'] };
-const duration = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); return s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`; };
+const OUTCOME = {
+  booked: ['ok', 'Booked'],
+  message_taken: ['warn', 'Message'],
+  answered: ['info', 'Answered'],
+  no_action: ['', 'No action'],
+  hung_up: ['', 'Hung up'],
+  no_answer: ['', 'No answer'],
+};
+const duration = (s) => {
+  s = Math.max(0, Math.round(Number(s) || 0));
+  return s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+};
 function renderOwner() {
   const n = owner.counts || {};
   $('nCalls').textContent = (n.calls ?? owner.calls.length) || '';
   $('nBookings').textContent = (n.bookings ?? owner.bookings.length) || '';
   $('nMessages').textContent = (n.messages ?? owner.messages.length) || '';
-  const empty = (icon, t, s) => `<div class="empty-state"><div class="icon">${icon}</div><strong>${t}</strong><span>${s}</span></div>`;
+  const empty = (icon, t, s) =>
+    `<div class="empty-state"><div class="icon">${icon}</div><strong>${t}</strong><span>${s}</span></div>`;
   let html = '';
   if (tab === 'calls') {
-    html = owner.calls.map((c) => {
-      const [tone, label] = OUTCOME[c.outcome] || ['', c.outcome];
-      return `<div class="row-item">
+    html =
+      owner.calls
+        .map((c) => {
+          const [tone, label] = OUTCOME[c.outcome] || ['', c.outcome];
+          return `<div class="row-item">
         <div class="top"><strong>${esc(c.caller_name || c.caller)}</strong><span class="pill ${tone}">${esc(label)}</span></div>
         <div>${esc(c.summary)}</div>
         ${c.follow_up ? `<div class="muted small">Next: ${esc(c.follow_up)}</div>` : ''}
         <div class="muted small">${c.via === 'phone' ? '☎️ Phone' : '🌐 Browser'} · ${duration(c.seconds)} · ${ago(c.endedAt)}</div>
         <details><summary>Transcript</summary><div class="lines">${(c.transcript || []).map((t) => `<div><strong>${t.who === 'agent' ? 'Ava' : 'Caller'}:</strong> ${esc(t.text)}</div>`).join('')}</div></details>
       </div>`;
-    }).join('') || empty('☎️', 'No calls yet', 'Finished calls show up here with notes.');
+        })
+        .join('') || empty('☎️', 'No calls yet', 'Finished calls show up here with notes.');
   } else if (tab === 'bookings') {
-    html = owner.bookings.map((b) => `<div class="row-item">
+    html =
+      owner.bookings
+        .map(
+          (b) => `<div class="row-item">
       <div class="top"><strong>${esc(b.customer)}</strong><span class="pill info">${esc(b.id)}</span></div>
       <div>${esc(b.service)} · ${day(b.date)} ${time12(b.time)} with ${esc(b.staff)}</div>
-      <div class="muted small">${jmd(b.price)} · ${esc(b.phone)}${b.notes ? ` · ${esc(b.notes)}` : ''}</div></div>`).join('') || empty('📅', 'No bookings yet', 'Book something by voice and it lands here.');
+      <div class="muted small">${jmd(b.price)} · ${esc(b.phone)}${b.notes ? ` · ${esc(b.notes)}` : ''}</div></div>`,
+        )
+        .join('') || empty('📅', 'No bookings yet', 'Book something by voice and it lands here.');
   } else {
-    html = owner.messages.map((m) => `<div class="row-item">
+    html =
+      owner.messages
+        .map(
+          (m) => `<div class="row-item">
       <div class="top"><strong>${esc(m.name || m.phone)}</strong><span class="pill ${m.urgency === 'high' ? 'bad' : m.urgency === 'low' ? '' : 'warn'}">${esc(m.urgency)}</span></div>
-      <div>${esc(m.reason)}</div><div class="muted small">Call back ${esc(m.phone)} · ${ago(m.createdAt)}</div></div>`).join('') || empty('📝', 'No messages', 'Ask for a couples massage or a person to leave one.');
+      <div>${esc(m.reason)}</div><div class="muted small">Call back ${esc(m.phone)} · ${ago(m.createdAt)}</div></div>`,
+        )
+        .join('') || empty('📝', 'No messages', 'Ask for a couples massage or a person to leave one.');
   }
   $('ownerBody').innerHTML = html;
 }
 async function loadOwner() {
   try {
     const res = await fetch(`/api/owner${key ? `?key=${encodeURIComponent(key)}` : ''}`);
-    if (res.status === 401) { $('ownerBody').innerHTML = '<div class="empty-state"><div class="icon">🔒</div><strong>Owner view is locked</strong><span>Open this page with ?key=… to see it.</span></div>'; return; }
+    if (res.status === 401) {
+      $('ownerBody').innerHTML =
+        '<div class="empty-state"><div class="icon">🔒</div><strong>Owner view is locked</strong><span>Open this page with ?key=… to see it.</span></div>';
+      return;
+    }
     owner = await res.json();
     renderOwner();
   } catch {}
@@ -245,7 +353,10 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('.tab');
   if (!b) return;
   tab = b.dataset.tab;
-  document.querySelectorAll('.tab').forEach((t) => { t.classList.toggle('active', t === b); t.setAttribute('aria-selected', String(t === b)); });
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.classList.toggle('active', t === b);
+    t.setAttribute('aria-selected', String(t === b));
+  });
   renderOwner();
 });
 
