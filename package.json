@@ -1,5 +1,5 @@
 {
-  "name": "taje-phone-receptionist",
+  "name": "phone-receptionist",
   "version": "1.0.0",
   "private": true,
   "description": "AI phone receptionist demo: a voice agent that answers calls, books appointments and takes messages with Claude tool use",
