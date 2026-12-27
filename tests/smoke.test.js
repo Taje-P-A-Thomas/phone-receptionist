@@ -9,6 +9,12 @@ const { SKIP, req, url, sleep, exportsVercelApp, setup } = require('./helpers');
 const TWILIO = { TWILIO_AUTH_TOKEN: 'twilio-test-token' };
 
 // Signs a Twilio webhook the way Twilio does (HMAC-SHA1 of the URL plus sorted form fields).
+/**
+ * @param {number} port
+ * @param {string} p
+ * @param {Record<string, string>} body
+ * @param {string} [signature]
+ */
 function twilioPost(port, p, body, signature) {
   const sig =
     signature ||
@@ -34,7 +40,9 @@ test('exports its Express app and does not listen when VERCEL is set', () => {
 });
 
 describe('Phone receptionist', { skip: SKIP }, () => {
+  /** @type {Awaited<ReturnType<typeof setup>>} */
   let h;
+  /** @type {number} */
   let P;
   before(async () => {
     h = await setup();
@@ -55,7 +63,8 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     const start = await req(P, '/api/call/start', { method: 'POST', body: { caller: '+1 876 555 1111' } });
     assert.equal(start.status, 200);
     assert.ok(start.data.callId);
-    const turn = (text) => req(P, '/api/call/turn', { method: 'POST', body: { callId: start.data.callId, text } });
+    const turn = (/** @type {string} */ text) =>
+      req(P, '/api/call/turn', { method: 'POST', body: { callId: start.data.callId, text } });
     const booked = await turn('Can I book a massage on Saturday?');
     assert.equal(booked.status, 200);
     assert.ok(booked.data.reply);
@@ -89,7 +98,7 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     let log;
     for (let i = 0; i < 50 && !log; i += 1) {
       await sleep(100);
-      log = (await req(P, '/api/owner')).data.calls.find((c) => c.id === 'twilio_CA123');
+      log = (await req(P, '/api/owner')).data.calls.find((/** @type {CallLog} */ c) => c.id === 'twilio_CA123');
     }
     assert.ok(log, 'no call log after hang-up');
     assert.equal(log.via, 'phone');
@@ -106,8 +115,12 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     const ph = await h.startApp({ ...TWILIO, SAMPLE_DATA: undefined });
     const p = (await req(ph.port, '/api/owner')).data;
     assert.equal(p.counts.calls, p.calls.length);
-    assert.ok(p.calls.some((c) => c.sample));
-    assert.ok(p.calls.every((c) => c.sample || c.turns > 0 || Date.now() - Date.parse(c.endedAt) < 15 * 60e3));
+    assert.ok(p.calls.some((/** @type {CallLog} */ c) => c.sample));
+    assert.ok(
+      p.calls.every(
+        (/** @type {CallLog} */ c) => c.sample || c.turns > 0 || Date.now() - Date.parse(c.endedAt) < 15 * 60e3,
+      ),
+    );
     ph.child.kill();
     await h.admin.query("DELETE FROM aip_items WHERE app = 'phone' AND data @> '{\"sample\":true}'::jsonb");
   });

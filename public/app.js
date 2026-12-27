@@ -1,15 +1,31 @@
 /**
- * Looks up an element by id. Returns `any` on purpose: the page uses many kinds of element
- * (inputs, buttons, panels), each checked where it is used.
+ * Looks up an element of this page by id (every id used here is in the page).
  * @param {string} id
- * @returns {any}
+ * @returns {HTMLElement}
  */
-const $ = (id) => document.getElementById(id);
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+/** The same for an <input>. @param {string} id */
+const $input = (id) => /** @type {HTMLInputElement} */ ($(id));
+/** The same for a <button>. @param {string} id */
+const $button = (id) => /** @type {HTMLButtonElement} */ ($(id));
+/** The same for a <form>. @param {string} id */
+const $form = (id) => /** @type {HTMLFormElement} */ ($(id));
+/** @param {unknown} s */
 const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    (c) =>
+      /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
   );
+/**
+ * The front desk data /api/owner sends (server.js).
+ * @typedef {{ calls: CallLog[], bookings: Booking[], messages: FrontDeskMessage[],
+ *   counts?: { calls?: number, bookings?: number, messages?: number } }} OwnerView
+ */
+
+/** @param {string} iso */
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1
@@ -20,11 +36,14 @@ const ago = (iso) => {
         ? `${Math.round(m / 60)}h ago`
         : `${Math.round(m / 1440)}d ago`;
 };
+/** @param {unknown} n */
 const jmd = (n) => `JMD ${Number(n).toLocaleString()}`;
+/** "HH:MM" -> "2:30 PM". @param {string} t */
 const time12 = (t) => {
   const [h, m] = t.split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
+/** @param {string} d  YYYY-MM-DD */
 const day = (d) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, {
     weekday: 'short',
@@ -33,27 +52,32 @@ const day = (d) =>
     timeZone: 'UTC',
   });
 
-const orb = $('orb');
+const orb = $button('orb');
 const transcript = $('transcript');
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const canSpeak = 'speechSynthesis' in window;
-let call = null; // { id, startedAt }
+/** @type {{ id: string | null, startedAt: number } | null} */
+let call = null;
 let state = 'ready'; // ready | listening | thinking | speaking | idle
+/** @type {SpeechListener | null} */
 let rec = null;
-let timerId = null;
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let timerId;
 let misses = 0;
 let tab = 'calls';
+/** @type {OwnerView} */
 let owner = { calls: [], bookings: [], messages: [] };
 
 if (!Recognition)
   $('support').textContent =
     'Your browser can’t listen, so type what you’d say instead. Voice works best in Chrome, Edge or Safari.';
 if (!canSpeak) {
-  $('speakToggle').checked = false;
-  $('speakToggle').disabled = true;
+  $input('speakToggle').checked = false;
+  $input('speakToggle').disabled = true;
 }
 
+/** @param {string} s  the state @param {string} label  what the orb says */
 function setState(s, label) {
   state = s;
   orb.className = `orb ${call ? 'live' : ''} ${s}`;
@@ -70,14 +94,15 @@ function setState(s, label) {
   $('callState').textContent = call ? 'On call' : 'Ready';
   $('callState').className = `pill ${call ? 'ok' : ''}`;
   const busy = s === 'thinking';
-  $('micBtn').disabled = !call || !Recognition || busy;
-  $('micBtn').classList.toggle('on', s === 'listening');
-  $('sayInput').disabled = !call || busy;
-  $('sendBtn').disabled = !call || busy;
-  $('endBtn').disabled = !call;
+  $button('micBtn').disabled = !call || !Recognition || busy;
+  $button('micBtn').classList.toggle('on', s === 'listening');
+  $input('sayInput').disabled = !call || busy;
+  $button('sendBtn').disabled = !call || busy;
+  $button('endBtn').disabled = !call;
   orb.setAttribute('aria-label', call ? (s === 'listening' ? 'Stop listening' : 'Talk') : 'Start call');
 }
 
+/** @param {'agent' | 'caller'} who @param {string} text */
 function add(who, text) {
   if (transcript.querySelector('.empty-state')) transcript.innerHTML = '';
   const div = document.createElement('div');
@@ -86,6 +111,7 @@ function add(who, text) {
   transcript.appendChild(div);
   transcript.scrollTop = transcript.scrollHeight;
 }
+/** @param {CallEvent} e */
 function addEvent(e) {
   const div = document.createElement('div');
   div.className = `event ${e.type}`;
@@ -94,6 +120,13 @@ function addEvent(e) {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
+/**
+ * POST JSON and return the JSON answer (throws with the server's message when it fails).
+ * @template T  the answer's shape (from the type on the variable it is saved in)
+ * @param {string} url
+ * @param {unknown} body
+ * @returns {Promise<T>}
+ */
 async function post(url, body) {
   const res = await fetch(url, {
     method: 'POST',
@@ -110,9 +143,10 @@ function pickVoice() {
   const voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
   return voices.find((v) => /female|samantha|zira|aria|jenny|libby|natural/i.test(v.name)) || voices[0];
 }
+/** @param {string} text */
 function speak(text) {
   return new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
-    if (!canSpeak || !$('speakToggle').checked) return resolve();
+    if (!canSpeak || !$input('speakToggle').checked) return resolve();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
@@ -131,12 +165,13 @@ function listen() {
   try {
     rec?.abort();
   } catch {}
-  rec = new Recognition();
-  rec.lang = 'en-US';
-  rec.interimResults = true;
-  rec.maxAlternatives = 1;
+  const listener = new Recognition();
+  rec = listener;
+  listener.lang = 'en-US';
+  listener.interimResults = true;
+  listener.maxAlternatives = 1;
   let finalText = '';
-  rec.onresult = (e) => {
+  listener.onresult = (e) => {
     let interim = '';
     for (const r of e.results) {
       if (r.isFinal) finalText += r[0].transcript;
@@ -144,12 +179,12 @@ function listen() {
     }
     $('interim').textContent = interim || finalText;
   };
-  rec.onerror = (e) => {
+  listener.onerror = (e) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
       $('support').textContent = 'Microphone access was blocked, so type what you’d say instead.';
     }
   };
-  rec.onend = () => {
+  listener.onend = () => {
     $('interim').textContent = '';
     if (!call || state !== 'listening') return;
     const said = finalText.trim();
@@ -164,7 +199,7 @@ function listen() {
   };
   setState('listening', 'Listening… go ahead');
   try {
-    rec.start();
+    listener.start();
   } catch {
     setState('idle', 'Tap the mic and talk');
   }
@@ -180,13 +215,15 @@ function stopListening() {
 async function startCall() {
   try {
     setState('thinking', 'Connecting…');
-    call = { id: null, startedAt: Date.now() };
-    const data = await post('/api/call/start', { caller: $('caller').value.trim() });
-    call.id = data.callId;
-    $('caller').disabled = true;
+    const live = { id: /** @type {string | null} */ (null), startedAt: Date.now() };
+    call = live;
+    /** @type {{ callId: string, greeting: string }} */
+    const data = await post('/api/call/start', { caller: $input('caller').value.trim() });
+    live.id = data.callId;
+    $input('caller').disabled = true;
     transcript.innerHTML = '';
     timerId = setInterval(() => {
-      const s = Math.round((Date.now() - call.startedAt) / 1000);
+      const s = Math.round((Date.now() - live.startedAt) / 1000);
       $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     }, 1000);
     add('agent', data.greeting);
@@ -195,7 +232,7 @@ async function startCall() {
   } catch (e) {
     call = null;
     setState('ready', 'Tap to call');
-    add('agent', `⚠️ ${e.message}`);
+    add('agent', `⚠️ ${/** @type {Error} */ (e).message}`);
   }
 }
 
@@ -204,16 +241,18 @@ function afterReply() {
   if (Recognition) listen();
   else {
     setState('idle', 'Type your reply below');
-    $('sayInput').focus();
+    $input('sayInput').focus();
   }
 }
 
+/** @param {string} text  what the caller said */
 async function turn(text) {
   if (!call?.id || !text.trim()) return;
   stopListening();
   add('caller', text);
   setState('thinking', 'Ava is thinking…');
   try {
+    /** @type {{ reply: string, events?: CallEvent[], ended: boolean }} */
     const out = await post('/api/call/turn', { callId: call.id, text });
     (out.events || []).forEach(addEvent);
     add('agent', out.reply);
@@ -221,13 +260,15 @@ async function turn(text) {
     await speak(out.reply);
     if (out.ended) return endCall();
     afterReply();
-  } catch (e) {
+  } catch (caught) {
+    const e = /** @type {Error} */ (caught);
     add('agent', `⚠️ ${e.message}`);
     if (/ended/.test(e.message)) return endCall(true);
     setState('idle', 'Tap the mic and talk');
   }
 }
 
+/** @param {boolean} [silent]  true when the server already ended the call */
 async function endCall(silent) {
   if (!call) return;
   const id = call.id;
@@ -235,7 +276,7 @@ async function endCall(silent) {
   if (canSpeak) speechSynthesis.cancel();
   clearInterval(timerId);
   call = null;
-  $('caller').disabled = false;
+  $input('caller').disabled = false;
   setState('thinking', 'Writing call notes…');
   try {
     if (id && !silent) await post('/api/call/end', { callId: id });
@@ -263,19 +304,19 @@ orb.addEventListener('click', () => {
   }
   if (state === 'idle') listen();
 });
-$('micBtn').addEventListener('click', () =>
+$button('micBtn').addEventListener('click', () =>
   state === 'listening' ? (stopListening(), setState('idle', 'Tap the mic and talk')) : listen(),
 );
-$('endBtn').addEventListener('click', () => endCall());
-$('sayForm').addEventListener('submit', (e) => {
+$button('endBtn').addEventListener('click', () => endCall());
+$form('sayForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const text = $('sayInput').value.trim();
+  const text = $input('sayInput').value.trim();
   if (!text || state === 'thinking') return;
-  $('sayInput').value = '';
+  $input('sayInput').value = '';
   turn(text);
 });
-$('speakToggle').addEventListener('change', () => {
-  if (!$('speakToggle').checked && canSpeak) speechSynthesis.cancel();
+$input('speakToggle').addEventListener('change', () => {
+  if (!$input('speakToggle').checked && canSpeak) speechSynthesis.cancel();
 });
 window.addEventListener('pagehide', () => {
   if (call?.id)
@@ -286,6 +327,7 @@ window.addEventListener('pagehide', () => {
 });
 
 // ---------- Front desk (owner view) ----------
+/** The pill (tone and label) for each call outcome. @type {Record<string, [string, string]>} */
 const OUTCOME = {
   booked: ['ok', 'Booked'],
   message_taken: ['warn', 'Message'],
@@ -294,15 +336,18 @@ const OUTCOME = {
   hung_up: ['', 'Hung up'],
   no_answer: ['', 'No answer'],
 };
-const duration = (s) => {
-  s = Math.max(0, Math.round(Number(s) || 0));
+/** @param {unknown} seconds */
+const duration = (seconds) => {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
   return s < 60 ? `${s} sec` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
 };
 function renderOwner() {
+  /** @type {NonNullable<OwnerView['counts']>} */
   const n = owner.counts || {};
-  $('nCalls').textContent = (n.calls ?? owner.calls.length) || '';
-  $('nBookings').textContent = (n.bookings ?? owner.bookings.length) || '';
-  $('nMessages').textContent = (n.messages ?? owner.messages.length) || '';
+  $('nCalls').textContent = String((n.calls ?? owner.calls.length) || '');
+  $('nBookings').textContent = String((n.bookings ?? owner.bookings.length) || '');
+  $('nMessages').textContent = String((n.messages ?? owner.messages.length) || '');
+  /** @param {string} icon @param {string} t @param {string} s */
   const empty = (icon, t, s) =>
     `<div class="empty-state"><div class="icon">${icon}</div><strong>${t}</strong><span>${s}</span></div>`;
   let html = '';
@@ -355,10 +400,10 @@ async function loadOwner() {
     renderOwner();
   } catch {}
 }
-document.querySelector('.tabs').addEventListener('click', (e) => {
+/** @type {HTMLElement} */ (document.querySelector('.tabs')).addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.tab'));
   if (!b) return;
-  tab = b.dataset.tab;
+  tab = String(b.dataset.tab);
   document.querySelectorAll('.tab').forEach((t) => {
     t.classList.toggle('active', t === b);
     t.setAttribute('aria-selected', String(t === b));

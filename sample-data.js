@@ -7,6 +7,11 @@ const { toMin, prettyDate, nowLocal, weekdayOf } = require('./scheduling');
 // Call logs written before the idle fix could show "Hung up · 64 min" for a tab that was simply
 // closed. Show those the way they happened: duration up to the last word, and "No answer" when
 // the caller never spoke.
+/**
+ * @template {CallLog | null | undefined} L
+ * @param {L} c
+ * @returns {L}
+ */
 function tidyLog(c) {
   if (!c || !Array.isArray(c.transcript) || !c.startedAt) return c;
   const start = Date.parse(c.startedAt);
@@ -28,7 +33,12 @@ function tidyLog(c) {
 // first visit never lands on empty tabs. Fixed ids keep it idempotent across instances. Sample bookings
 // move to the next open days as soon as one has gone by, and the sample calls and messages are re-dated
 // once a day so they always read as today's. SAMPLE_DATA=0 turns this off.
+/**
+ * The next `count` days the spa is open, after today (YYYY-MM-DD).
+ * @param {number} count
+ */
 function nextOpenDays(count) {
+  /** @type {string[]} */
   const out = [];
   let d = nowLocal().date;
   for (let i = 0; i < 14 && out.length < count; i += 1) {
@@ -38,6 +48,10 @@ function nextOpenDays(count) {
   return out;
 }
 
+/**
+ * @param {Booking} b
+ * @param {{ date: string, minutes: number }} [now]
+ */
 function isUpcoming(b, now = nowLocal()) {
   if (b.status !== 'confirmed') return false;
   const start = Number.isFinite(b.startMin) ? b.startMin : toMin(b.time || '00:00');
@@ -47,6 +61,7 @@ function isUpcoming(b, now = nowLocal()) {
 function ensureSampleData() {
   if (process.env.SAMPLE_DATA === '0') return;
   const data = db.data;
+  /** @param {number} m  minutes */
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
   const now = nowLocal();
   const [d1, d2] = nextOpenDays(2);
@@ -90,7 +105,9 @@ function ensureSampleData() {
       },
     ];
     for (const s of samples) {
-      const svc = business.services.find((x) => x.id === s.service);
+      // Every sample uses a service id from business.json.
+      const svc = /** @type {Service} */ (business.services.find((x) => x.id === s.service));
+      /** @type {Omit<Booking, 'id' | 'createdAt'>} */
       const fields = {
         status: 'confirmed',
         customer: s.customer,
@@ -112,9 +129,16 @@ function ensureSampleData() {
     }
   }
   // Re-date the sample calls and messages once they are more than a day old.
+  /**
+   * True when a sample message or call is missing or more than 20 hours old.
+   * @param {string} id
+   * @param {'messages' | 'calls'} list
+   */
   const stale = (id, list) => {
-    const x = data[list].find((i) => i.id === id);
-    return !x || Date.now() - Date.parse(x.createdAt || x.endedAt) > 20 * 3600e3;
+    /** @type {({ id: string, createdAt?: string, endedAt?: string })[]} */
+    const items = data[list];
+    const x = items.find((i) => i.id === id);
+    return !x || Date.now() - Date.parse(String(x.createdAt || x.endedAt)) > 20 * 3600e3;
   };
   if (stale('sample-msg-1', 'messages')) {
     data.messages = data.messages.filter((m) => !m.sample);
@@ -142,7 +166,17 @@ function ensureSampleData() {
   }
   if (stale('sample-call-3', 'calls')) {
     data.calls = data.calls.filter((c) => !c.sample);
+    /** @param {number} m  minutes ago @param {number} [s]  seconds after that */
     const at = (m, s = 0) => new Date(Date.now() - m * 60e3 + s * 1000).toISOString();
+    /**
+     * A sample call log.
+     * @param {string} id
+     * @param {number} minsAgo
+     * @param {number} seconds
+     * @param {Omit<CallLog, 'id' | 'via' | 'startedAt' | 'endedAt' | 'seconds' | 'turns' | 'transcript'>} fields
+     * @param {['agent' | 'caller', string][]} lines
+     * @returns {CallLog}
+     */
     const log = (id, minsAgo, seconds, fields, lines) => ({
       id,
       via: 'browser',

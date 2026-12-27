@@ -8,6 +8,14 @@ const { db, APP_ID, AGENT, GREETING, calls } = require('./state');
 const { findService, freeSlots, toMin, prettyDate, spoken, nowLocal, toTime } = require('./scheduling');
 
 // ---------- Tools Claude can call ----------
+/**
+ * What Claude sends to each tool (the fields of its input_schema below; required ones are always there).
+ * @typedef {{ date: string, service_id: string, staff?: string }} CheckAvailabilityInput
+ * @typedef {{ customer_name: string, callback_number?: string, service_id: string, date: string, time: string,
+ *   staff?: string, notes?: string }} BookAppointmentInput
+ * @typedef {{ name?: string, callback_number?: string, reason: string, urgency?: string }} TakeMessageInput
+ */
+/** @type {ClaudeTool[]} */
 const tools = [
   {
     name: 'check_availability',
@@ -66,18 +74,28 @@ const tools = [
   },
 ];
 
-function runTool(name, input, call, events) {
+/**
+ * Run one tool call and return its result for Claude.
+ * @param {string} name
+ * @param {unknown} toolInput  the tool's input, as Claude sent it
+ * @param {LiveCall} call
+ * @param {CallEvent[]} events  what happened, shown in the call panel
+ * @returns {object}
+ */
+function runTool(name, toolInput, call, events) {
   switch (name) {
     case 'check_availability': {
+      const input = /** @type {CheckAvailabilityInput} */ (toolInput);
       const service = findService(input.service_id);
       if (!service) return { error: `Unknown service. Valid ids: ${business.services.map((s) => s.id).join(', ')}` };
       return freeSlots(input.date, service, input.staff);
     }
     case 'book_appointment': {
+      const input = /** @type {BookAppointmentInput} */ (toolInput);
       const service = findService(input.service_id);
       if (!service) return { error: `Unknown service. Valid ids: ${business.services.map((s) => s.id).join(', ')}` };
       const avail = freeSlots(input.date, service, input.staff);
-      if (avail.error || avail.closed) return { error: avail.error || avail.note };
+      if (avail.error || avail.closed || !('slots' in avail)) return { error: avail.error || avail.note };
       const slot = avail.slots.find((s) => s.time === input.time);
       if (!slot)
         return {
@@ -88,6 +106,7 @@ function runTool(name, input, call, events) {
               .join(', ') || 'none'
           }`,
         };
+      /** @type {Booking} */
       const booking = {
         id: `CS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
         status: 'confirmed',
@@ -124,12 +143,14 @@ function runTool(name, input, call, events) {
       };
     }
     case 'take_message': {
+      const input = /** @type {TakeMessageInput} */ (toolInput);
+      /** @type {FrontDeskMessage} */
       const msg = {
         id: crypto.randomUUID(),
         name: String(input.name || '').slice(0, 80),
         phone: String(input.callback_number || call.caller).slice(0, 30),
         reason: String(input.reason).slice(0, 500),
-        urgency: ['low', 'normal', 'high'].includes(input.urgency) ? input.urgency : 'normal',
+        urgency: input.urgency && ['low', 'normal', 'high'].includes(input.urgency) ? input.urgency : 'normal',
         callId: call.id,
         createdAt: new Date().toISOString(),
       };
@@ -150,11 +171,13 @@ function runTool(name, input, call, events) {
   }
 }
 
+/** @param {string} text */
 function stampedTurn(text) {
   const now = nowLocal();
   return `[${prettyDate(now.date)} (${now.date}), local time ${spoken(toTime(now.minutes))}]\n${text}`;
 }
 
+/** @param {LiveCall} call */
 function systemPrompt(call) {
   // Keep this text the same for the whole call (no clock in it): Claude's earlier
   // reasoning is only valid while the system prompt is unchanged. The time goes on
@@ -188,6 +211,11 @@ BUSINESS INFO
 ${JSON.stringify(business, null, 2)}`;
 }
 
+/**
+ * Keep the call to its last `max` messages, starting on a caller turn.
+ * @param {ClaudeMessageParam[]} messages
+ * @param {number} [max]
+ */
 function trimHistory(messages, max = 40) {
   if (messages.length <= max) return;
   messages.splice(0, messages.length - max);
@@ -201,7 +229,13 @@ function trimHistory(messages, max = 40) {
   }
 }
 
+/**
+ * Let Claude answer the caller's newest turn, running its tool calls (up to six steps).
+ * @param {LiveCall} call
+ * @returns {Promise<{ reply: string, events: CallEvent[], ended: boolean }>}
+ */
 async function runAgent(call) {
+  /** @type {CallEvent[]} */
   const events = [];
   for (let step = 0; step < 6; step += 1) {
     const resp = await createTurn({
@@ -219,8 +253,9 @@ async function runAgent(call) {
       call.transcript.push({ who: 'agent', text: reply, at: new Date().toISOString() });
       return { reply, events, ended: !!call.ended };
     }
+    /** @type {ClaudeContentBlockParam[]} */
     const results = resp.content
-      .filter((b) => b.type === 'tool_use')
+      .flatMap((b) => (b.type === 'tool_use' ? [b] : []))
       .map((b) => ({
         type: 'tool_result',
         tool_use_id: b.id,
@@ -233,10 +268,17 @@ async function runAgent(call) {
   return { reply, events, ended: false };
 }
 
+/**
+ * Start a call: the greeting is already said.
+ * @param {unknown} caller  caller ID, if known
+ * @param {string} via  "browser" or "phone"
+ * @param {string} [id]
+ */
 function newCall(caller, via, id = `call_${crypto.randomBytes(6).toString('hex')}`) {
+  /** @type {LiveCall} */
   const call = {
     id,
-    caller: /^\+?[\d\s()-]{7,20}$/.test(caller || '') ? String(caller).trim() : '+1 876 555 0142',
+    caller: /^\+?[\d\s()-]{7,20}$/.test(String(caller || '')) ? String(caller).trim() : '+1 876 555 0142',
     via,
     messages: [],
     transcript: [{ who: 'agent', text: GREETING, at: new Date().toISOString() }],
@@ -249,6 +291,11 @@ function newCall(caller, via, id = `call_${crypto.randomBytes(6).toString('hex')
   return call;
 }
 
+/**
+ * One caller turn: what they said, then the receptionist's answer.
+ * @param {LiveCall} call
+ * @param {string} text
+ */
 async function takeTurn(call, text) {
   call.lastSeen = Date.now();
   call.transcript.push({ who: 'caller', text, at: new Date().toISOString() });
@@ -285,20 +332,29 @@ const summaryTool = {
 // When the call really ended. A call closed because it sat idle (tab closed without hanging up)
 // ends at its last activity, not when the clean-up noticed it, so it never shows as an hour-long
 // call. Calls ended by the caller are counted up to now, capped a few minutes after the last word.
+/** @param {LiveCall} call */
 function lastActivity(call) {
   const times = (call.transcript || []).map((t) => Date.parse(t.at)).filter(Number.isFinite);
   return Math.max(Date.parse(call.startedAt) || 0, ...times, Number(call.lastSeen) || 0);
 }
 
+/** @param {LiveCall} call @param {boolean} idle */
 function callEnd(call, idle) {
   const last = lastActivity(call);
   return idle ? last : Math.min(Date.now(), last + 5 * 60 * 1000);
 }
 
 // The caller removes the live call (calls.delete) before this runs.
+/**
+ * Write the call log (with Claude's call notes when the caller spoke).
+ * @param {LiveCall} call
+ * @param {{ idle?: boolean }} [opts]
+ * @returns {Promise<CallLog>}
+ */
 async function finishCall(call, { idle = false } = {}) {
   if (call.finished) return call.finished;
   const spokeTurns = call.transcript.filter((t) => t.who === 'caller').length;
+  /** @type {CallSummary} */
   let s = idle
     ? {
         caller_name: '',
@@ -319,14 +375,16 @@ async function finishCall(call, { idle = false } = {}) {
   if (spokeTurns) {
     try {
       const lines = call.transcript.map((t) => `${t.who === 'agent' ? AGENT : 'Caller'}: ${t.text}`).join('\n');
-      ({ data: s } = await structured({
+      const notes = await structured({
         system: `You write call notes for the owner of ${business.name}. Be factual and brief. Actions the receptionist took: ${call.outcomes.join('; ') || 'none'}.`,
         messages: [{ role: 'user', content: `CALL TRANSCRIPT (caller ID ${call.caller}):\n${lines}` }],
         tool: summaryTool,
         maxTokens: 600,
-      }));
+      });
+      // Structured outputs return JSON that matches summaryTool.input_schema.
+      s = /** @type {CallSummary} */ (notes.data);
     } catch (err) {
-      console.error('call summary failed:', err.message);
+      console.error('call summary failed:', /** @type {Error} */ (err).message);
       s = {
         ...s,
         reason: 'Summary unavailable',
@@ -336,6 +394,7 @@ async function finishCall(call, { idle = false } = {}) {
     }
   }
   const end = callEnd(call, idle);
+  /** @type {CallLog} */
   const log = {
     id: call.id,
     caller: call.caller,

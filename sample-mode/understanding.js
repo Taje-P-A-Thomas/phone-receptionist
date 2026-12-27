@@ -4,6 +4,12 @@ const business = require('../business.json');
 const { addDays, MONTHS, DAY_RX, dow, DAY_NAMES, toTime, toMin, cap } = require('./helpers');
 
 // ---------- understanding the caller (speech, so be forgiving) ----------
+/**
+ * A date the caller named ("Saturday", "27 Dec", "tomorrow"...), as YYYY-MM-DD, or null.
+ * @param {unknown} text
+ * @param {string} today  YYYY-MM-DD at the spa
+ * @returns {string | null}
+ */
 function parseDate(text, today) {
   const t = ` ${String(text).toLowerCase()} `;
   let m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(t);
@@ -12,6 +18,7 @@ function parseDate(text, today) {
   if (/\b(tomorrow|tmrw)\b/.test(t)) return addDays(today, 1);
   if (/\b(today|tonight|this (morning|afternoon|evening)|later today)\b/.test(t)) return today;
   const year = Number(today.slice(0, 4));
+  /** @param {number} day @param {number} mon  0 = January */
   const fromParts = (day, mon) => {
     if (!(day >= 1 && day <= 31 && mon >= 0 && mon <= 11)) return null;
     let d = `${year}-${String(mon + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -43,6 +50,7 @@ function parseDate(text, today) {
   return null;
 }
 
+/** @type {Record<string, number>} */
 const WORD_NUM = {
   one: 1,
   two: 2,
@@ -58,6 +66,11 @@ const WORD_NUM = {
   twelve: 12,
 };
 
+/**
+ * A time the caller named, as HH:MM (24-hour), or null.
+ * @param {unknown} text
+ * @returns {string | null}
+ */
 function parseTime(text) {
   let t = String(text)
     .toLowerCase()
@@ -67,6 +80,7 @@ function parseTime(text) {
     );
   t = t.replace(/\b(\d{1,2})\s+thirty\b/g, '$1:30').replace(/half past (\d{1,2})/g, '$1:30');
   if (/\b(noon|midday|12 ?o'?clock)\b/.test(t)) return '12:00';
+  /** @type {number | undefined} */
   let h;
   let mins = 0;
   let ap = '';
@@ -102,6 +116,7 @@ function parseTime(text) {
   return toTime(h * 60 + mins);
 }
 
+/** "morning", "lunch", "afternoon", "evening" or "". @param {unknown} text */
 function parsePeriod(text) {
   const t = String(text).toLowerCase();
   if (/\bmorning\b|\bearly\b/.test(t)) return 'morning';
@@ -111,6 +126,7 @@ function parsePeriod(text) {
   return '';
 }
 
+/** @param {string} time  HH:MM @param {string} p  a period from parsePeriod */
 const inPeriod = (time, p) => {
   const m = toMin(time);
   if (p === 'morning') return m < 12 * 60;
@@ -120,6 +136,7 @@ const inPeriod = (time, p) => {
   return true;
 };
 
+/** The id of the treatment the caller named, or "". @param {unknown} text */
 function parseService(text) {
   const t = String(text).toLowerCase();
   if (
@@ -137,8 +154,10 @@ function parseService(text) {
   return '';
 }
 
+/** @param {unknown} id */
 const serviceById = (id) => business.services.find((s) => s.id === id);
 
+/** The team member who usually does a treatment, by service id. @type {Record<string, string>} */
 const SPECIALIST = {
   facial: 'Keisha',
   mani: 'Keisha',
@@ -148,12 +167,14 @@ const SPECIALIST = {
   stone90: 'Andre',
 };
 
+/** A service's name as said in a sentence ("Swedish massage"). @param {{ name: string }} svc */
 const plainService = (svc) =>
   svc.name
     .replace(/\s*\(\d+ min\)/, '')
     .replace(/^./, (c) => c.toLowerCase())
     .replace('swedish', 'Swedish');
 
+/** The team member the caller asked for, or "". @param {unknown} text */
 function parseStaff(text) {
   const t = String(text).toLowerCase();
   const s = business.staff.find((x) =>
@@ -170,7 +191,9 @@ const NOT_NAMES = new Set(
   ),
 );
 
+/** Up to two words of a name, stopping at a word that is not a name. @param {unknown} raw */
 function cleanName(raw) {
+  /** @type {string[]} */
   const out = [];
   for (const w of String(raw)
     .replace(/[^A-Za-z' -]/g, ' ')
@@ -183,6 +206,11 @@ function cleanName(raw) {
   return out.length ? cap(out.join(' ').toLowerCase()) : '';
 }
 
+/**
+ * The caller's name, if the turn gives one ("my name is...", or the whole answer after we asked).
+ * @param {string} text
+ * @param {boolean} askedForName
+ */
 function parseName(text, askedForName) {
   let m =
     /\b(?:my name is|my name's|name is|name's|the name is|call me|it's under|put it under|under the name)\s+([A-Za-z][A-Za-z' -]{1,40})/i.exec(
@@ -209,13 +237,16 @@ function parseName(text, askedForName) {
   return '';
 }
 
+/** A Jamaican phone number in the text, or "". @param {string} text */
 function parseNumber(text) {
   const m = /(\+?1?[\s.-]?\(?876\)?[\s.-]?\d{3}[\s.-]?\d{4}|\b\d{3}[\s.-]\d{4}\b)/.exec(text);
   return m ? m[1].trim() : '';
 }
 
+/** Notes for the therapist (pregnancy, back pain, an occasion...). @param {string} text */
 function healthNote(text) {
   const t = String(text).toLowerCase();
+  /** @type {string[]} */
   const notes = [];
   if (/pregnan|expecting|baby bump|prenatal/.test(t)) notes.push('Pregnant: wants the prenatal option');
   if (/back (pain|problem|injury)|bad back|sciatica/.test(t)) notes.push('Back pain');

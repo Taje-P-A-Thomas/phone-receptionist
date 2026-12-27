@@ -88,6 +88,7 @@ app.get('/api/owner', requireOwner, async (req, res) => {
   await closeIdleCalls().catch((e) => console.error('closing idle calls failed:', e.message));
   ensureSampleData();
   const now = nowLocal();
+  /** @param {{ endedAt?: string, createdAt?: string }} a @param {{ endedAt?: string, createdAt?: string }} b */
   const newest = (a, b) => String(b.endedAt || b.createdAt || '').localeCompare(String(a.endedAt || a.createdAt || ''));
   // A call where nobody spoke (tab opened, then closed) shows for 15 minutes so the caller sees it
   // land, then drops out of the log, so test hang-ups never bury the real conversations.
@@ -110,16 +111,27 @@ app.get('/api/owner', requireOwner, async (req, res) => {
 // ---------- Real phone line (Twilio) ----------
 // Twilio sends each caller turn here as form data and reads back TwiML: <Say> the reply, then
 // <Gather input="speech"> the next turn. Off unless TWILIO_AUTH_TOKEN is set. See docs/TWILIO.md.
+/** @param {unknown} s */
 const xml = (s) =>
-  String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
+  String(s).replace(
+    /[<>&'"]/g,
+    (c) =>
+      /** @type {Record<string, string>} */ ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[
+        c
+      ],
+  );
+/** @param {string} inner */
 const twiml = (inner) => `<?xml version="1.0" encoding="UTF-8"?>\n<Response>${inner}</Response>`;
 const VOICE = process.env.TWILIO_VOICE || 'Polly.Joanna-Neural';
+/** @param {string} text */
 const say = (text) => `<Say voice="${xml(VOICE)}">${xml(text)}</Say>`;
 const gather = (inner = '') =>
   `<Gather input="speech" action="/twilio/voice" method="POST" speechTimeout="auto" language="en-US">${inner}</Gather>${say("Are you still there? I'll let you go for now. Please call back any time.")}<Hangup/>`;
 
+/** @param {ApiRequest} req */
 function twilioSignatureOk(req) {
-  const token = process.env.TWILIO_AUTH_TOKEN;
+  // Only called once the middleware below has checked that TWILIO_AUTH_TOKEN is set.
+  const token = /** @type {string} */ (process.env.TWILIO_AUTH_TOKEN);
   const given = req.get('x-twilio-signature') || '';
   const base = process.env.PUBLIC_URL
     ? process.env.PUBLIC_URL.replace(/\/$/, '')

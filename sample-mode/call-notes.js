@@ -15,20 +15,24 @@ const {
 } = require('./understanding');
 
 // ---------- call notes ----------
+/**
+ * The call notes for a finished call, from the transcript in the request.
+ * @param {ClaudeRequest} body  the call_summary request agent.js sends
+ * @returns {CallSummary}
+ */
 function callNotes(body) {
   const transcript = textOfContent((body.messages || [])[0] && body.messages[0].content);
-  const actions = ((/Actions the receptionist took: ([^\n]*)/.exec(body.system || '') || [])[1] || '').replace(
+  const actions = ((/Actions the receptionist took: ([^\n]*)/.exec(String(body.system || '')) || [])[1] || '').replace(
     /\.$/,
     '',
   );
   const lines = transcript
     .split('\n')
     .slice(1)
-    .map((l) => {
+    .flatMap((l) => {
       const m = /^(\w+): (.*)$/.exec(l);
-      return m ? { who: m[1] === 'Caller' ? 'caller' : 'agent', text: m[2] } : null;
-    })
-    .filter(Boolean);
+      return m ? [{ who: m[1] === 'Caller' ? 'caller' : 'agent', text: m[2] }] : [];
+    });
   const callerLines = lines.filter((l) => l.who === 'caller').map((l) => l.text);
   const agentLines = lines.filter((l) => l.who === 'agent').map((l) => l.text);
   const all = callerLines.join(' ');
@@ -73,7 +77,7 @@ function callNotes(body) {
   else if (group) reason = 'Group or bridal package';
   else if (angry) reason = /refund/.test(lc) ? 'Refund request' : 'Complaint';
   else if (/\bbook|appointment|available/.test(lc))
-    reason = svc ? `Book a ${plainService(serviceById(svc))}` : 'Booking enquiry';
+    reason = svc ? `Book a ${plainService(/** @type {Service} */ (serviceById(svc)))}` : 'Booking enquiry';
   else if (/price|cost|how much/.test(lc)) reason = 'Asked about prices';
   else if (/hours|open|clos/.test(lc)) reason = 'Asked about opening hours';
   else if (/park|where|located|address/.test(lc)) reason = 'Asked for directions or parking';
@@ -118,7 +122,7 @@ function callNotes(body) {
   if (!booked && !messaged) {
     if (/\bbook|appointment|available/.test(lc))
       sentences.push(
-        `${who} asked about booking${svc ? ` a ${plainService(serviceById(svc))}` : ''} but did not confirm a time.`,
+        `${who} asked about booking${svc ? ` a ${plainService(/** @type {Service} */ (serviceById(svc)))}` : ''} but did not confirm a time.`,
       );
     else if (callerLines.length)
       sentences.push(

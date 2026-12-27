@@ -8,12 +8,14 @@ function hoursSpoken() {
   return `We're open Monday to Wednesday from 9 AM to 6 PM, Thursday to Saturday from 9 AM to 7 PM, and Sunday from 10 AM to 5 PM.`;
 }
 
+/** An answer from the spa's info (prices, hours, location...), or "" for anything else. @param {string} text */
 function infoReply(text) {
   const q = text.toLowerCase();
   if (/price|cost|how much|charge|rates?\b|menu/.test(q)) {
     const s = parseService(q);
     if (s) {
-      const svc = serviceById(s);
+      // parseService only returns ids from business.json.
+      const svc = /** @type {Service} */ (serviceById(s));
       return `The ${plainService(svc)} is ${money(svc.price)}, and it takes about ${svc.minutes} minutes. Would you like me to check a time for you?`;
     }
     return "Our Swedish massage is 9,500 Jamaican dollars, deep tissue is 11,000, and the 90 minute hot stone massage is 14,500. Facials are 8,000, and nails start at 3,500 for a manicure. Is there one you'd like to book?";
