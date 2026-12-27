@@ -112,6 +112,15 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     await h.admin.query("DELETE FROM aip_items WHERE app = 'phone' AND data @> '{\"sample\":true}'::jsonb");
   });
 
+  test('ADMIN_KEY locks the owner view; the key goes in the X-Owner-Key header', async () => {
+    const locked = await h.startApp({ ...{ ...TWILIO }, ADMIN_KEY: 'secret' });
+    assert.equal((await req(locked.port, '/api/owner')).status, 401);
+    assert.equal((await req(locked.port, '/api/owner?key=secret')).status, 401, 'a key in the address is not accepted');
+    assert.equal((await req(locked.port, '/api/owner', { headers: { 'x-owner-key': 'wrong' } })).status, 401);
+    assert.equal((await req(locked.port, '/api/owner', { headers: { 'x-owner-key': 'secret' } })).status, 200);
+    locked.child.kill();
+  });
+
   test('every Claude request used the configured model', () => {
     assert.ok(h.mock.calls.length > 3);
     assert.ok(h.mock.calls.every((c) => c.body.model === 'claude-sonnet-5-5'));

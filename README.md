@@ -48,7 +48,7 @@ Open http://localhost:3007 and allow the microphone. Browsers only allow the mic
 
 ## Settings
 
-See `.env.example`. `ANTHROPIC_API_KEY` and `DATABASE_URL` are required. `ADMIN_KEY` locks the front-desk view (open the page with `?key=...`).
+See `.env.example`. `ANTHROPIC_API_KEY` and `DATABASE_URL` are required. `ADMIN_KEY` locks the front-desk view (the page asks for the key once and keeps it for that tab).
 
 ## API
 
@@ -78,5 +78,5 @@ Import this repository into Vercel as a new project and leave **Root Directory**
 
 ## Checks
 
-- `npm run lint` and `npm run format:check`: ESLint and Prettier
+- `npm run lint`, `npm run typecheck` and `npm run format:check`: ESLint, the JSDoc type check (TypeScript) and Prettier
 - `npm test`: unit tests, plus the end-to-end smoke test when `TEST_DATABASE_URL` points at an empty Postgres database (CI runs it on Postgres 16)

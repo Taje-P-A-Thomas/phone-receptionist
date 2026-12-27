@@ -1,3 +1,9 @@
+/**
+ * Looks up an element by id. Returns `any` on purpose: the page uses many kinds of element
+ * (inputs, buttons, panels), each checked where it is used.
+ * @param {string} id
+ * @returns {any}
+ */
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? '').replace(
@@ -5,7 +11,7 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const ago = (iso) => {
-  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1
     ? 'just now'
     : m < 60
@@ -29,7 +35,6 @@ const day = (d) =>
 
 const orb = $('orb');
 const transcript = $('transcript');
-const key = new URLSearchParams(location.search).get('key') || '';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const canSpeak = 'speechSynthesis' in window;
@@ -106,7 +111,7 @@ function pickVoice() {
   return voices.find((v) => /female|samantha|zira|aria|jenny|libby|natural/i.test(v.name)) || voices[0];
 }
 function speak(text) {
-  return new Promise((resolve) => {
+  return new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
     if (!canSpeak || !$('speakToggle').checked) return resolve();
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -339,10 +344,11 @@ function renderOwner() {
 }
 async function loadOwner() {
   try {
-    const res = await fetch(`/api/owner${key ? `?key=${encodeURIComponent(key)}` : ''}`);
+    // If the owner set ADMIN_KEY, the panel asks for the key once and sends it in a header
+    // (public/owner-key.js keeps it for this tab only).
+    const res = await fetch('/api/owner', { headers: ownerKey.headers() });
     if (res.status === 401) {
-      $('ownerBody').innerHTML =
-        '<div class="empty-state"><div class="icon">🔒</div><strong>Owner view is locked</strong><span>Open this page with ?key=… to see it.</span></div>';
+      ownerKey.showForm($('ownerBody'), Boolean(ownerKey.get()), loadOwner);
       return;
     }
     owner = await res.json();
@@ -350,7 +356,7 @@ async function loadOwner() {
   } catch {}
 }
 document.querySelector('.tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('.tab');
+  const b = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.tab'));
   if (!b) return;
   tab = b.dataset.tab;
   document.querySelectorAll('.tab').forEach((t) => {
