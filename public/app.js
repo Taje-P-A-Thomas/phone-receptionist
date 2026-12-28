@@ -152,8 +152,16 @@ function speak(text) {
     const v = pickVoice();
     if (v) u.voice = v;
     u.rate = 1.02;
-    u.onend = resolve;
-    u.onerror = resolve;
+    // Some browsers never fire onend (no voices installed, or a long reply cut off), which used to
+    // leave the call stuck on "Ava is speaking…". Move on once the reply should have finished.
+    const words = text.split(/\s+/).length;
+    const safety = setTimeout(finish, Math.min(30000, 3000 + words * 450));
+    function finish() {
+      clearTimeout(safety);
+      resolve();
+    }
+    u.onend = finish;
+    u.onerror = finish;
     setState('speaking', 'Ava is speaking…');
     speechSynthesis.speak(u);
   });
