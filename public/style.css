@@ -150,7 +150,7 @@
 }
 .bubble.caller {
   align-self: flex-end;
-  background: var(--brand);
+  background: var(--brand-2);
   color: #fff;
   border-bottom-right-radius: 5px;
 }

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const business = require('./business.json');
 const { MODEL, textOf, structured, createTurn } = require('./lib/claude');
 const { report } = require('./lib/dashboard');
+const { currentWorkspace } = require('./lib/store');
 const { db, APP_ID, AGENT, GREETING, calls } = require('./state');
 const { findService, freeSlots, toMin, prettyDate, spoken, nowLocal, toTime } = require('./scheduling');
 
@@ -285,6 +286,8 @@ function newCall(caller, via, id = `call_${crypto.randomBytes(6).toString('hex')
     outcomes: [],
     startedAt: new Date().toISOString(),
     lastSeen: Date.now(),
+    // A signed-in member's call keeps its bookings, messages and notes in their workspace.
+    workspace: via === 'browser' ? currentWorkspace() : null,
   };
   calls.set(call.id, call);
   report(APP_ID, 'call', { via });

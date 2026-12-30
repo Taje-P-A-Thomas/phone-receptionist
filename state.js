@@ -10,6 +10,7 @@ const GREETING = `Thank you for calling ${business.name}, this is ${AGENT}, the 
 // Visitors' test calls, bookings and messages clear at midnight (Jamaica time); the samples stay.
 const db = createStore('phone', /** @type {PhoneData} */ ({ bookings: [], messages: [], calls: [] }), {
   daily: ['bookings', 'messages', 'calls'],
+  perAccount: true, // a signed-in member's test calls, bookings and messages are kept for them
 });
 
 // Live calls are saved between turns in Postgres, so each turn can reach any Vercel instance.

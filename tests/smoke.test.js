@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { SKIP, req, url, sleep, exportsVercelApp, setup } = require('./helpers');
+const { asOwner } = require('./account-helpers');
 
 const TWILIO = { TWILIO_AUTH_TOKEN: 'twilio-test-token' };
 
@@ -71,7 +72,7 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     assert.equal((await turn('I would like a couples massage, can I leave a message?')).status, 200);
     assert.equal((await turn("That's all, bye")).status, 200);
     assert.equal((await req(P, '/api/call/end', { method: 'POST', body: { callId: start.data.callId } })).status, 200);
-    const owner = (await req(P, '/api/owner')).data;
+    const owner = (await req(P, '/api/owner', await asOwner(P))).data;
     assert.ok(owner.bookings.length >= 1);
     assert.ok(owner.messages.length >= 1);
     assert.equal((await turn('hello')).status, 404);
@@ -98,7 +99,9 @@ describe('Phone receptionist', { skip: SKIP }, () => {
     let log;
     for (let i = 0; i < 50 && !log; i += 1) {
       await sleep(100);
-      log = (await req(P, '/api/owner')).data.calls.find((/** @type {CallLog} */ c) => c.id === 'twilio_CA123');
+      log = (await req(P, '/api/owner', await asOwner(P))).data.calls.find(
+        (/** @type {CallLog} */ c) => c.id === 'twilio_CA123',
+      );
     }
     assert.ok(log, 'no call log after hang-up');
     assert.equal(log.via, 'phone');
@@ -113,7 +116,7 @@ describe('Phone receptionist', { skip: SKIP }, () => {
 
   test('owner view shows samples by default, with true counts', async () => {
     const ph = await h.startApp({ ...TWILIO, SAMPLE_DATA: undefined });
-    const p = (await req(ph.port, '/api/owner')).data;
+    const p = (await req(ph.port, '/api/owner', await asOwner(ph.port))).data;
     assert.equal(p.counts.calls, p.calls.length);
     assert.ok(p.calls.some((/** @type {CallLog} */ c) => c.sample));
     assert.ok(

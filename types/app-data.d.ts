@@ -94,6 +94,8 @@ interface LiveCall {
   outcomes: string[];
   startedAt: string;
   lastSeen: number;
+  /** The signed-in member whose workspace the call belongs to, or null (signed out, or the phone line). */
+  workspace?: string | null;
   /** Set once the caller is done (end_call). */
   ended?: boolean;
   /** The call log, once written. */

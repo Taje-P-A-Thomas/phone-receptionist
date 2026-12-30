@@ -8,9 +8,10 @@ const crypto = require('crypto');
 const business = require('./business.json');
 const { MODEL, errorHandler, useDemo, aiStatus } = require('./lib/claude');
 useDemo(require('./demo'));
-const { dataMiddleware, runInBackground } = require('./lib/store');
+const { dataMiddleware, runInBackground, currentWorkspace } = require('./lib/store');
 const { rateLimit } = require('./lib/ratelimit');
-const { requireOwner } = require('./lib/owner-key');
+const { accountMiddleware, accountRoutes } = require('./lib/account-routes');
+const { requireOwner } = require('./lib/owner-access');
 
 const { db, APP_ID, AGENT, GREETING, calls, IDLE_CALL_MS } = require('./state');
 const { nowLocal } = require('./scheduling');
@@ -25,6 +26,9 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '50kb' }));
 app.use(express.static(path.join(__dirname, 'public'))); // local only: on Vercel, public/ is served by the CDN
 app.get('/api/ai-status', (req, res) => res.json(aiStatus()));
+// Accounts: who is signed in (before the data, so a member's request loads their own workspace).
+app.use(accountMiddleware(APP_ID));
+app.use('/api/account', accountRoutes(APP_ID));
 app.use(dataMiddleware());
 
 app.get('/api/business', (req, res) => {
@@ -41,7 +45,16 @@ app.get('/api/business', (req, res) => {
 
 // Calls left open for 20 minutes (tab closed, line dropped) get their call notes written in the background.
 async function closeIdleCalls() {
-  for (const call of await calls.takeIdle(IDLE_CALL_MS)) runInBackground(() => finishCall(call, { idle: true }));
+  for (const call of await calls.takeIdle(IDLE_CALL_MS))
+    runInBackground(() => finishCall(call, { idle: true }), { workspace: call.workspace || null });
+}
+/**
+ * The live call with this id, if it belongs to whoever is asking (a member's call only answers to them).
+ * @param {unknown} rawId
+ */
+async function ownCall(rawId) {
+  const call = await calls.get(String(rawId || '').slice(0, 64));
+  return call && (call.workspace || null) === currentWorkspace() ? call : null;
 }
 
 app.post('/api/call/start', rateLimit(), async (req, res, next) => {
@@ -58,7 +71,7 @@ app.post('/api/call/turn', rateLimit(), async (req, res, next) => {
   try {
     const { callId, text } = req.body || {};
     const said = String(text || '').trim();
-    const call = await calls.get(String(callId || '').slice(0, 64));
+    const call = await ownCall(callId);
     if (!call) return res.status(404).json({ error: 'This call has ended. Start a new call.' });
     if (!said) return res.status(400).json({ error: 'Say something first.' });
     if (said.length > 800)
@@ -72,18 +85,18 @@ app.post('/api/call/turn', rateLimit(), async (req, res, next) => {
 
 app.post('/api/call/end', rateLimit(), async (req, res, next) => {
   try {
-    const id = String(req.body?.callId || '').slice(0, 64);
-    const call = await calls.get(id);
+    const call = await ownCall(req.body?.callId);
     if (!call) return res.json({ ok: true });
-    calls.delete(id);
+    calls.delete(call.id);
     res.json({ ok: true, log: await finishCall(call) });
   } catch (err) {
     next(err);
   }
 });
 
-// Owner view. Public in the demo (fictional data). Set ADMIN_KEY to lock it: the page then sends
-// the key in an X-Owner-Key header (see lib/owner-key.js).
+// Owner view: needs a sign-in (lib/owner-access.js). The owner and the demo account see the live
+// demo's calls (the view only reads); a member sees the calls they made while signed in.
+// An ADMIN_KEY in the X-Owner-Key header still works too.
 app.get('/api/owner', requireOwner, async (req, res) => {
   await closeIdleCalls().catch((e) => console.error('closing idle calls failed:', e.message));
   ensureSampleData();
@@ -101,6 +114,7 @@ app.get('/api/owner', requireOwner, async (req, res) => {
     .sort((a, b) => a.date.localeCompare(b.date) || (a.startMin || 0) - (b.startMin || 0));
   const messages = [...db.data.messages].sort(newest);
   res.json({
+    access: req.ownerAccess,
     calls: calls.slice(0, 30),
     bookings: bookings.slice(0, 50),
     messages: messages.slice(0, 30),

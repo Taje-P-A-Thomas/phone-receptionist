@@ -22,7 +22,7 @@ const esc = (s) =>
 /**
  * The front desk data /api/owner sends (server.js).
  * @typedef {{ calls: CallLog[], bookings: Booking[], messages: FrontDeskMessage[],
- *   counts?: { calls?: number, bookings?: number, messages?: number } }} OwnerView
+ *   counts?: { calls?: number, bookings?: number, messages?: number }, access?: string }} OwnerView
  */
 
 /** @param {string} iso */
@@ -397,15 +397,17 @@ function renderOwner() {
 }
 async function loadOwner() {
   try {
-    // If the owner set ADMIN_KEY, the panel asks for the key once and sends it in a header
-    // (public/owner-key.js keeps it for this tab only).
+    // The owner view needs a sign-in (public/account.js adds it to every call), or the owner key
+    // in a header if the owner set ADMIN_KEY (public/owner-key.js keeps it for this tab only).
     const res = await fetch('/api/owner', { headers: ownerKey.headers() });
     if (res.status === 401) {
       ownerKey.showForm($('ownerBody'), Boolean(ownerKey.get()), loadOwner);
       return;
     }
+    if (!res.ok) return;
     owner = await res.json();
     renderOwner();
+    ownerKey.note(/** @type {HTMLElement} */ ($('ownerBody').parentElement), owner.access);
   } catch {}
 }
 /** @type {HTMLElement} */ (document.querySelector('.tabs')).addEventListener('click', (e) => {
