@@ -10,7 +10,16 @@ Part of Tajé Thomas's AI portfolio. Powered by Claude.
 **Portfolio pillar:** AI & Software Systems  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
 
-![Screenshot](docs/screenshot.jpg)
+## Screenshots
+
+![The browser phone and the front desk calls (demo account)](docs/screenshots/home.jpg)
+_The browser phone and the front desk calls (demo account)._
+
+![A typed call with Ava checking real open times](docs/screenshots/call.jpg)
+_A typed call with Ava checking real open times._
+
+![Bookings Ava made, as the owner sees them](docs/screenshots/bookings.jpg)
+_Bookings Ava made, as the owner sees them._
 
 ## How it works
 
