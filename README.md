@@ -4,7 +4,7 @@
 
 A voice agent for Coral Bay Day Spa (fictional, Ocho Rios). You call it from the browser and talk. Ava answers out loud, checks the real diary, books appointments, takes messages for the front desk and ends the call politely. When the call ends, Claude writes short call notes for the owner.
 
-Part of Tajé Thomas's AI portfolio. Powered by Claude.
+Part of Tajé Thomas's AI portfolio. Designed and Developed by Tajé Pierre André Thomas. Powered by Claude.
 
 **Live demo:** https://taje-phone-receptionist.vercel.app  
 **Portfolio pillar:** AI & Software Systems  

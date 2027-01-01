@@ -10,7 +10,7 @@ Build a Node 20+ Express app: a voice receptionist for a fictional day spa in Oc
 - System prompt written for speech: one to three short sentences, no lists or symbols, natural times and prices, offer at most three times, read back before booking, ask to repeat when speech is unclear, never ask for card details, no medical advice.
 - Real phone line: POST /twilio/voice answers Twilio webhooks with TwiML (<Say> plus <Gather input="speech">, <Hangup/> after end_call), keyed by CallSid. Only active when TWILIO_AUTH_TOKEN is set, and every request is checked against X-Twilio-Signature (HMAC-SHA1 of PUBLIC_URL + path + sorted form fields). POST /twilio/status closes the call log. Write docs/TWILIO.md with the setup.
 - Use @anthropic-ai/sdk with ANTHROPIC_API_KEY and CLAUDE_MODEL. Report call, booking, message and call_completed to the dashboard. Rate limit, GET /health.
-- Footer: "Built by Tajé Thomas · AI automation portfolio".
+- Footer: "Designed and Developed by Tajé Pierre André Thomas · AI automation portfolio".
 
 Project conventions:
 - No frontend framework or build step. Static files are served from /public.
